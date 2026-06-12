@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acetic Acid - 3D Interactive Studio</title>
+    <style>
+        /* Shifting laboratory-space background */
+        @keyframes gradientMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Rising background energy particles */
+        @keyframes sparkleUp {
+            0% { transform: translateY(100vh) translateX(0) scale(0); opacity: 0; }
+            50% { opacity: 0.4; }
+            100% { transform: translateY(-10vh) translateX(30px) scale(1); opacity: 0; }
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.4); }
+            50% { box-shadow: 0 0 35px rgba(239, 68, 68, 0.6); border-color: rgba(239, 68, 68, 1); }
+        }
+
+        body {
+            margin: 0;
+            padding: 40px 20px;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(-45deg, #05070a, #0b0f19, #151924, #05070a);
+            background-size: 400% 400%;
+            animation: gradientMove 14s ease infinite;
+            color: #e2e8f0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        .sparkle-container {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            overflow: hidden; pointer-events: none; z-index: 1;
+        }
+
+        .sparkle {
+            position: absolute;
+            background: radial-gradient(circle, rgba(0, 242, 254, 0.5) 0%, rgba(0,0,0,0) 70%);
+            border-radius: 50%; bottom: -20px;
+            animation: sparkleUp linear infinite;
+        }
+
+        .sparkle:nth-child(1) { left: 15%; width: 5px; height: 5px; animation-duration: 12s; }
+        .sparkle:nth-child(2) { left: 75%; width: 6px; height: 6px; animation-duration: 15s; animation-delay: 3s; }
+
+        .workspace-card {
+            width: 100%;
+            max-width: 1280px;
+            background: rgba(8, 11, 18, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-image: linear-gradient(to bottom right, rgba(255,255,255,0.15), rgba(0,242,254,0.2), rgba(0,0,0,0.9)) 1;
+            padding: 40px;
+            box-shadow: 0 35px 80px -15px rgba(0, 0, 0, 0.95);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            z-index: 2;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 35px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 3.2rem; margin: 0; letter-spacing: 4px;
+            background: linear-gradient(90deg, #ffffff, #94a3b8, #00f2fe);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-transform: uppercase; font-weight: 800;
+        }
+
+        .subtitle { color: #475569; font-size: 1.05rem; text-transform: uppercase; letter-spacing: 3px; }
+
+        /* Split Presentation Deck */
+        .main-deck {
+            display: grid;
+            grid-template-columns: 1.34fr 1fr;
+            gap: 30px;
+            margin-bottom: 35px;
+        }
+
+        .viewport-station {
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* 16:9 3D Frame base layout */
+        .model-container {
+            position: relative;
+            width: 100%;
+            padding-top: 56.25%;
+            background: #010307;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .model-container iframe {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%; border: 0;
+            z-index: 2;
+        }
+
+        /* WORKAROUND FIX: HUD Blueprint Overlays sitting on top of iframe */
+        .blueprint-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; /* Allows click-through interaction with 3D model */
+            z-index: 3;
+            transition: all 0.4s ease;
+            opacity: 0;
+        }
+
+        .blueprint-overlay.active { opacity: 1; }
+
+        /* Scanning targeting rings over specific structural zones */
+        .target-ring {
+            position: absolute;
+            border: 2px dashed #00f2fe;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            animation: rotate 10s linear infinite;
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.2);
+        }
+
+        @keyframes rotate { 100% { transform: translate(-50%, -50%) rotate(360deg); } }
+
+        .tag-label {
+            position: absolute;
+            background: rgba(0, 242, 254, 0.15);
+            border: 1px solid #00f2fe;
+            color: #00f2fe;
+            padding: 4px 10px;
+            font-size: 0.8rem;
+            font-family: monospace;
+            letter-spacing: 1px;
+            transform: translateY(-50%);
+            backdrop-filter: blur(5px);
+        }
+
+        /* Dashboard Controller Board */
+        .dashboard-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255,255,255,0.02);
+            padding: 15px 20px;
+            border: 1px solid rgba(255,255,255,0.05);
+            border-top: none;
+        }
+
+        .btn-group { display: flex; gap: 10px; }
+
+        .control-btn {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(0, 242, 254, 0.3);
+            color: #94a3b8; padding: 8px 16px; font-size: 0.85rem; font-weight: 600;
+            cursor: pointer; text-transform: uppercase; letter-spacing: 1px; transition: all 0.2s ease;
+        }
+
+        .control-btn:hover, .control-btn.active {
+            border-color: #00f2fe; color: #00f2fe;
+            background: rgba(0, 242, 254, 0.05);
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0.2);
+        }
+
+        .live-status { font-size: 0.85rem; color: #475569; font-family: monospace; text-transform: uppercase; }
+
+        /* Structural Key Deck */
+        .instruction-guide {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .guide-title { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 2px; color: #64748b; font-weight: bold; }
+        .guide-item { display: flex; align-items: center; font-size: 1.05rem; font-weight: 600; color: #cbd5e1; }
+        .dot { width: 16px; height: 16px; border-radius: 50%; margin-right: 15px; }
+        .dot.black { background: radial-gradient(circle at 35% 35%, #4b5563 0%, #111827 80%); border: 1px solid #374151; }
+        .dot.red { background: radial-gradient(circle at 35% 35%, #fca5a5 0%, #dc2626 80%); border: 1px solid #b91c1c; }
+        .dot.white { background: radial-gradient(circle at 35% 35%, #ffffff 0%, #cbd5e1 80%); border: 1px solid #94a3b8; }
+
+        /* Advanced Concept Simulation Panel */
+        .simulation-lab {
+            margin-top: 15px;
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            padding: 20px;
+            text-align: center;
+        }
+
+        .chemical-equation {
+            font-size: 1.5rem; font-family: monospace; letter-spacing: 2px;
+            margin: 15px 0; padding: 12px 25px; background: rgba(0,0,0,0.4);
+            display: inline-block; border: 1px solid rgba(255,255,255,0.05); color: #00f2fe;
+            transition: all 0.4s ease;
+        }
+
+        /* Dynamic Analysis Insight readouts */
+        .insight-display {
+            background: rgba(0, 0, 0, 0.5);
+            border-left: 3px solid #00f2fe;
+            padding: 15px; text-align: left; margin-top: 15px;
+            font-size: 0.95rem; line-height: 1.5; color: #94a3b8;
+            display: none; /* Revealed via JS action */
+        }
+
+        .insight-display strong { color: #f8fafc; display: block; margin-bottom: 5px; text-transform: uppercase; font-size: 0.85rem; letter-spacing: 1px; }
+
+        /* Lower Data Grid */
+        .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+        .info-card { background: rgba(255, 255, 255, 0.01); border: 1px solid rgba(255, 255, 255, 0.03); border-top: 3px solid #334155; padding: 22px; }
+        .info-card h2 { margin: 0 0 12px 0; font-size: 1.15rem; color: #00f2fe; text-transform: uppercase; }
+        .info-card ul { margin: 0; padding-left: 18px; color: #94a3b8; }
+        .info-card li { margin-bottom: 6px; line-height: 1.5; font-size: 0.95rem; }
+
+        @media (max-width: 960px) {
+            h1 { font-size: 2.2rem; }
+            .main-deck, .info-grid { grid-template-columns: 1fr; }
+            .dashboard-controls { flex-direction: column; gap: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sparkle-container">
+        <div class="sparkle"></div>
+        <div class="sparkle"></div>
+    </div>
+
+    <div class="workspace-card">
+        
+        <header>
+            <h1>Acetic Acid - 3D Virtual Workspace</h1>
+            <p class="subtitle">Interactive Chemical Matrix & Spatial Analytics</p>
+        </header>
+
+        <div class="main-deck">
+            
+            <div class="viewport-station">
+                <div class="model-container" id="viewport-frame">
+                    
+                    <iframe 
+                        id="sketchfab-viewer"
+                        title="Acetic acid" 
+                        frameborder="0" 
+                        allowfullscreen 
+                        allow="autoplay; fullscreen" 
+                        src="https://sketchfab.com/models/874f27ccd08d4666a501139ba4050410/embed?autostart=1&autospin=0.5&preload=1&transparent=1&ui_theme=dark&ui_hint=0">
+                    </iframe>
+
+                    <div class="blueprint-overlay" id="hud-methyl">
+                        <div class="target-ring" style="top: 52%; left: 35%; width: 140px; height: 140px;"></div>
+                        <div class="tag-label" style="top: 52%; left: 51%;">Methyl Group [CH₃]<br>• tetrahedral geometry<br>• nonpolar core</div>
+                    </div>
+
+                    <div class="blueprint-overlay" id="hud-carboxyl">
+                        <div class="target-ring" style="top: 48%; left: 62%; width: 160px; height: 160px; border-color: #a855f7; box-shadow: 0 0 20px rgba(168,85,247,0.3);"></div>
+                        <div class="tag-label" style="top: 48%; left: 77%; color: #a855f7; border-color: #a855f7; background: rgba(168,85,247,0.15);">Carboxyl Group [-COOH]<br>• trigonal planar geometry<br>• highly polar hub</div>
+                    </div>
+
+                    <div class="blueprint-overlay" id="hud-dissociation">
+                        <div class="target-ring" style="top: 30%; left: 70%; width: 60px; height: 60px; border-color: #ef4444; border-style: dotted; box-shadow: 0 0 25px rgba(239,68,68,0.5);"></div>
+                        <div class="tag-label" style="top: 22%; left: 72%; color: #ef4444; border-color: #ef4444; background: rgba(239,68,68,0.15);">Acidic Proton [H⁺]<br>• weak O-H bond<br>• ready to break away</div>
+                    </div>
+
+                </div>
+
+                <div class="dashboard-controls">
+                    <div class="btn-group">
+                        <button class="control-btn active" onclick="toggleOverlay('default', this)">Entire Molecule</button>
+                        <button class="control-btn" onclick="toggleOverlay('methyl', this)">Identify Methyl (CH₃)</button>
+                        <button class="control-btn" onclick="toggleOverlay('carboxyl', this)">Identify Carboxyl (COOH)</button>
+                    </div>
+                    <div class="live-status">System Radar: <span id="status-readout" style="color: #22c55e;">Scanning</span></div>
+                </div>
+            </div>
+
+            <div class="instruction-guide">
+                <div class="guide-title">Atomic Structural Keys</div>
+                <div class="guide-item"><span class="dot black"></span> Carbon (C) — Tetrahedral & Planar Centers</div>
+                <div class="guide-item"><span class="dot red"></span> Oxygen (O) — Polar Electronegative Hubs</div>
+                <div class="guide-item"><span class="dot white"></span> Hydrogen (H) — Outer Geometric Elements</div>
+
+                <div class="simulation-lab">
+                    <div class="guide-title" style="color: #00f2fe;">Proton Dissociation Lab</div>
+                    <div class="chemical-equation" id="eq-display">CH₃COOH</div>
+                    
+                    <button class="control-btn" id="dissociation-trigger-btn" style="width: 100%; border-color: #ef4444; color: #ef4444;" onclick="runDissociationLab()">Simulate Dissociation</button>
+                    
+                    <div class="insight-display" id="insight-box">
+                        <strong>Conceptual Breakdown: Why does this H separate?</strong>
+                        <span id="insight-text"></span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="info-grid">
+            <div class="info-card">
+                <h2>01. Structure & Hybridization</h2>
+                <ul>
+                    <li><strong>Methyl Group (CH₃):</strong> Nonpolar, sp³ hybridized carbon demonstrating rigid tetrahedral geometry.</li>
+                    <li><strong>Carboxyl Group (-COOH):</strong> Polar, sp² hybridized carbon showing flat trigonal planar geometry.</li>
+                </ul>
+            </div>
+            <div class="info-card">
+                <h2>02. Biological & Utility Matrix</h2>
+                <ul>
+                    <li><strong>Clinical Screens:</strong> Vital component of global cervical cancer screening (VIA test) using custom 3–5% wash solutions.</li>
+                    <li><strong>Industrial Giant:</strong> Chemical feedstock for Vinyl Acetate Monomer (VAM) creation used in high-strength resins and structural paints.</li>
+                </ul>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Native Web Audio Generator for futuristic user feedback clicks
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playBeep(freq, duration, type="sine") {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // ALTERNATIVE FIX: Switches Blueprint Graphic HUD states over uneditable iframe model
+        function toggleOverlay(view, btnElement) {
+            playBeep(280, 0.15, "triangle");
+            
+            // Clean active classes
+            document.querySelectorAll('.control-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.blueprint-overlay').forEach(layer => layer.classList.remove('active'));
+            
+            btnElement.classList.add('active');
+            const readout = document.getElementById('status-readout');
+
+            if(view === 'methyl') {
+                document.getElementById('hud-methyl').classList.add('active');
+                readout.innerText = "CH3 TARGETED";
+                readout.style.color = "#00f2fe";
+            } else if(view === 'carboxyl') {
+                document.getElementById('hud-carboxyl').classList.add('active');
+                readout.innerText = "COOH TARGETED";
+                readout.style.color = "#a855f7";
+            } else {
+                readout.innerText = "SCANNING";
+                readout.style.color = "#22c55e";
+            }
+        }
+
+        // Interactive Simulation Lab & Conceptual Explanation Generator
+        let dissociatedState = false;
+        function runDissociationLab() {
+            const eq = document.getElementById('eq-display');
+            const insightBox = document.getElementById('insight-box');
+            const insightText = document.getElementById('insight-text');
+            const triggerBtn = document.getElementById('dissociation-trigger-btn');
+            const dissociationHud = document.getElementById('hud-dissociation');
+
+            if(!dissociatedState) {
+                // Trigger Dissociation
+                playBeep(420, 0.4, "sine");
+                eq.innerHTML = "CH₃COO⁻ + H⁺";
+                eq.style.color = "#ef4444";
+                eq.style.animation = "pulseGlow 2s infinite";
+                
+                // Show the molecular target indicator
+                dissociationHud.classList.add('active');
+
+                // Generate conceptual learning text
+                insightBox.style.display = "block";
+                insightBox.style.borderLeftColor = "#ef4444";
+                insightText.innerHTML = "1. <strong>Oxygen Trap (Polarization):</strong> Oxygen is highly electronegative. It pulls the shared electrons in the O—H bond strongly toward itself, stripping the Hydrogen atom of its electron cloud and leaving it highly positive (H⁺).<br><br>2. <strong>Resonance Stability:</strong> Once the H⁺ proton leaves, the leftover negative charge spreads out (delocalizes) evenly across both Oxygen atoms. This structural backup shield makes it easy for the proton to snap off!";
+                
+                triggerBtn.innerText = "Reset Reaction";
+                dissociatedState = true;
+            } else {
+                // Reset State
+                playBeep(200, 0.2, "sine");
+                eq.innerHTML = "CH₃COOH";
+                eq.style.color = "#00f2fe";
+                eq.style.animation = "none";
+                eq.style.boxShadow = "none";
+                eq.style.borderColor = "rgba(255,255,255,0.05)";
+                
+                dissociationHud.classList.remove('active');
+                insightBox.style.display = "none";
+                
+                triggerBtn.innerText = "Simulate Dissociation";
+                dissociatedState = false;
+            }
+        }
+    </script>
+</body>
+</html>
